@@ -19,12 +19,15 @@ expect() {
 mtpt=/tmp/9mount
 mkdir -p $mtpt
 trap 'rmdir $mtpt' EXIT
-dfltopts="name=$USER,uname=$USER,noextend,nodev"
+dfltopts="name=$USER,uname=$USER,noextend,nodev,nosuid"
 
 expect 127.0.0.1 $dfltopts,tcp,trans=tcp,port=888 tcp!localhost!888 $mtpt
+mkdir -p /tmp/ns.$USER.:0
+nc -lkU /tmp/ns.$USER.:0/foo &
 expect /tmp/ns.$USER.:0/foo $dfltopts,unix,trans=unix unix!/tmp/ns.$USER.:0/foo $mtpt
+kill $!
 expect /dev/bar $dfltopts,virtio,trans=virtio virtio!/dev/bar $mtpt
-expect nodev $dfltopts,fd,trans=fd,rfdno=0,wrfdno=1 - $mtpt
+expect nodev $dfltopts,fd,trans=fd,rfdno=0,wfdno=1 - $mtpt
 
 dfltopts="tcp,trans=tcp,$dfltopts"
 
@@ -34,6 +37,12 @@ testflag() {
 	expect 127.0.0.1 $dfltopts,$opts "$@" tcp!localhost $mtpt
 }
 
+if [ $(id -u) -eq 0 ]; then
+	msize_expect="msize=16384"
+else
+	msize_expect="msize=8192"
+fi
+
 testflag "uid=$(id -u),gid=$(id -g),dfltuid=$(id -u),dfltgid=$(id -g)" -i
 testflag "access=any" -s
 expect 127.0.0.1 $(echo $dfltopts |sed 's/,noextend//') -u tcp!localhost $mtpt
@@ -42,7 +51,7 @@ testflag "access=$(id -u)" -x
 testflag "aname=abcdef" -a abcdef
 testflag "cache=loose" -c loose
 testflag "debug=0x0130" -d fcall,conv,mux
-testflag "msize=16384" -m 16384
+testflag $msize_expect -m 16384
 
 shouldfail() {
 	output=$(9mount -n "$@" 2>&1) && {
