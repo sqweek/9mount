@@ -111,7 +111,7 @@ main(int argc, char **argv)
 	int optlen = 64, port = 0, i;
 	struct stat stbuf;
 	struct passwd *pw;
-	int axess = 0, dotu = 0, uidgid = 0, dev = 0, suid = 0, debug = 0, dryrun = 0;
+	int xflag = 0, axess = 0, dotu = 0, uidgid = 0, dev = 0, suid = 0, debug = 0, dryrun = 0;
 	char *debugstr = NULL, *msize = NULL, *cache = NULL, *aname = NULL;
 	char *cp, *proto, *addr;
 	unsigned long mountflags = 0;
@@ -129,7 +129,7 @@ main(int argc, char **argv)
 					case 's': axess = -1; break;
 					case 'u': dotu = 1; break;
 					case 'v': dev = 1; break;
-					case 'x': axess = getuid(); break;
+					case 'x': xflag = 1; axess = getuid(); break;
 					case 'a':
 						aname = getarg('a', cp, &argv);
 						*cp-- = '\0'; /* breaks out of for loop */
@@ -250,7 +250,7 @@ main(int argc, char **argv)
 
 	if (axess == -1) {
 		append(&opts, "access=any", &optlen);
-	} else if (axess) {
+	} else if (xflag) {
 		snprintf(buf, sizeof(buf), "access=%d", axess);
 		append(&opts, buf, &optlen);
 	}
