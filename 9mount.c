@@ -111,9 +111,10 @@ main(int argc, char **argv)
 	int optlen = 64, port = 0, i;
 	struct stat stbuf;
 	struct passwd *pw;
-	int axess = 0, dotu = 0, uidgid = 0, dev = 0, debug = 0, dryrun = 0;
+	int axess = 0, dotu = 0, uidgid = 0, dev = 0, suid = 0, debug = 0, dryrun = 0;
 	char *debugstr = NULL, *msize = NULL, *cache = NULL, *aname = NULL;
 	char *cp, *proto, *addr;
+	unsigned long mountflags = 0;
 
 	if (!(opts=calloc(optlen, 1))) {
 		err(1, "calloc");
@@ -122,6 +123,7 @@ main(int argc, char **argv)
 		if (**argv == '-' && (*argv)[1] != '\0') {
 			for (cp=*argv+1; *cp; ++cp) {
 				switch (*cp) {
+					case '0': suid = 1; break;
 					case 'i': uidgid = 1; break;
 					case 'n': dryrun = 1; break;
 					case 's': axess = -1; break;
@@ -158,7 +160,7 @@ main(int argc, char **argv)
 	}
 
 	if (!dial || !mountpt) {
-		errx(1, "usage: 9mount [ -insuvx ] [ -a spec ] [ -c cache ] [ -d debug ] [ -m msize ] dial mountpt");
+		errx(1, "usage: 9mount [ -0insuvx ] [ -a spec ] [ -c cache ] [ -d debug ] [ -m msize ] dial mountpt");
 	}
 
 	if(!(pw=getpwuid(getuid()))) {
@@ -255,11 +257,13 @@ main(int argc, char **argv)
 	if (!dotu) {
 		append(&opts, "noextend", &optlen);
 	}
-	if (!dev) {
-		append(&opts, "nodev", &optlen);
+	if (!dev || pw->pw_uid != 0) {
+		mountflags |= MS_NODEV;
+		append(&opts, "nodev", &optlen); // this is a no-op but provides dryrun consistency
 	}
-	if (pw->pw_uid != 0) {
-		append(&opts, "nosuid", &optlen);
+	if (!suid || pw->pw_uid != 0) {
+		mountflags |= MS_NOSUID;
+		append(&opts, "nosuid", &optlen); // this is a no-op but provides dryrun consistency
 	}
 	if (uidgid) {
 		snprintf(buf, sizeof(buf), "uid=%d,gid=%d", getuid(), getgid());
@@ -292,7 +296,7 @@ main(int argc, char **argv)
 
 	if(dryrun) {
 		fprintf(stderr, "mount -t 9p -o %s %s %s\n", opts, buf, mountpt);
-	} else if (mount(buf, mountpt, "9p", 0, (void*)opts)) {
+	} else if (mount(buf, mountpt, "9p", mountflags, (void*)opts)) {
 		err(1, "mount");
 	}
 

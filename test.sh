@@ -37,16 +37,19 @@ testflag() {
 	expect 127.0.0.1 $dfltopts,$opts "$@" tcp!localhost $mtpt
 }
 
+# some behaviour differs when running as root
 if [ $(id -u) -eq 0 ]; then
+	dashv_expect=$(echo $dfltopts | sed 's/,nodev//')
 	msize_expect="msize=16384"
 else
+	dashv_expect=$dfltopts
 	msize_expect="msize=8192"
 fi
 
 testflag "uid=$(id -u),gid=$(id -g),dfltuid=$(id -u),dfltgid=$(id -g)" -i
 testflag "access=any" -s
 expect 127.0.0.1 $(echo $dfltopts |sed 's/,noextend//') -u tcp!localhost $mtpt
-expect 127.0.0.1 $(echo $dfltopts |sed 's/,nodev//') -v tcp!localhost $mtpt
+expect 127.0.0.1 $dashv_expect -v tcp!localhost $mtpt
 testflag "access=$(id -u)" -x
 testflag "aname=abcdef" -a abcdef
 testflag "cache=loose" -c loose

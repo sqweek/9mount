@@ -31,6 +31,9 @@ should be read/written on stdin/stdout.
 .B 9mount
 has several options:
 .TP
+-0
+allow setuid files to be served (root only)
+.TP
 -i
 mount the file system with your uid/gid
 .TP
@@ -45,7 +48,7 @@ filesystem (by default they'll each see a unique attach)
 use the 9P2000.u extensions
 .TP
 -v
-use device mapping
+allow device files to be served (root only)
 .TP
 -x
 exclusive access - other users cannot access the mount point
