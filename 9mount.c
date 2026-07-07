@@ -1,7 +1,9 @@
 /* © 2008 sqweek <sqweek@gmail.com>
  * See COPYING for details.
  */
+#define _GNU_SOURCE //for O_PATH
 #include <err.h>
+#include <fcntl.h>
 #include <mntent.h>
 #include <string.h>
 #include <stdlib.h>
@@ -107,11 +109,12 @@ parsedial(char *dial, char **network, char **netaddr, int *port)
 int
 main(int argc, char **argv)
 {
-	char buf[256], *opts, *dial = NULL, *mountpt = NULL;
+	char buf[256], mountbuf[64], *opts, *dial = NULL, *mountpt = NULL;
 	int optlen = 64, port = 0, i;
 	struct stat stbuf;
 	struct passwd *pw;
 	int xflag = 0, axess = 0, dotu = 0, uidgid = 0, dev = 0, suid = 0, debug = 0, dryrun = 0;
+	int mountfd;
 	char *debugstr = NULL, *msize = NULL, *cache = NULL, *aname = NULL;
 	char *cp, *proto, *addr;
 	unsigned long mountflags = 0;
@@ -167,7 +170,8 @@ main(int argc, char **argv)
 		err(1, "who are you?? getpwuid failed");
 	}
 	/* Make sure mount exists, is writable, and not sticky */
-	if (stat(mountpt, &stbuf) || access(mountpt, W_OK)) {
+	mountfd = open(mountpt, O_PATH | O_DIRECTORY | O_NOFOLLOW);
+	if (mountfd == -1 || fstat(mountfd, &stbuf) || faccessat(mountfd, ".", W_OK, 0)) {
 		err(1, "%s", mountpt);
 	}
 	if (stbuf.st_mode & S_ISVTX) {
@@ -294,9 +298,10 @@ main(int argc, char **argv)
 		snprintf(buf, sizeof(buf), "%s", addr);
 	}
 
+	snprintf(mountbuf, sizeof(mountbuf), "/proc/self/fd/%d", mountfd);
 	if(dryrun) {
 		fprintf(stderr, "mount -t 9p -o %s %s %s\n", opts, buf, mountpt);
-	} else if (mount(buf, mountpt, "9p", mountflags, (void*)opts)) {
+	} else if (mount(buf, mountbuf, "9p", mountflags, (void*)opts)) {
 		err(1, "mount");
 	}
 
