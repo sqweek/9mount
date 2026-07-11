@@ -99,11 +99,6 @@ parsedial(char *dial, char **network, char **netaddr, int *port)
 	if ((cp=strtok(NULL, "!"))) {
 		errx(1, "%s: junk trailing dial string", cp);
 	}
-	if (strcmp(*network, "unix") == 0) {
-		if (access(*netaddr, R_OK | W_OK)) {
-			err(1, "%s", *netaddr);
-		}
-	}
 }
 
 int
@@ -114,7 +109,7 @@ main(int argc, char **argv)
 	struct stat stbuf;
 	struct passwd *pw;
 	int xflag = 0, axess = 0, dotu = 0, uidgid = 0, dev = 0, suid = 0, debug = 0, dryrun = 0;
-	int mountfd;
+	int mountfd, socketfd;
 	char *debugstr = NULL, *msize = NULL, *cache = NULL, *aname = NULL;
 	char *cp, *proto, *addr;
 	unsigned long mountflags = 0;
@@ -294,7 +289,19 @@ main(int argc, char **argv)
 						sizeof(buf), NULL, 0, NI_NUMERICHOST))) {
 			errx(1, "getnameinfo: %s", gai_strerror(r));
 		}
-	} else { /* unix socket, virtio device or fd transport */
+	} else if (strcmp(proto, "unix") == 0) {
+		socketfd = open(addr, O_PATH | O_NOFOLLOW);
+		if (socketfd == -1 || fstat(socketfd, &stbuf) || faccessat(socketfd, "", R_OK | W_OK, AT_EMPTY_PATH)) {
+			err(1, "unix!%s", addr);
+		}
+		if (!S_ISLNK(stbuf.st_mode)) {
+			errx(1, "unix!%s: not a socket", addr);
+		}
+		snprintf(buf, sizeof(buf), "/proc/self/fd/%d", socketfd);
+		if (dryrun) {
+			snprintf(buf, sizeof(buf), "%s", addr);
+		}
+	} else { /* virtio device or fd transport */
 		snprintf(buf, sizeof(buf), "%s", addr);
 	}
 
