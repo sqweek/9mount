@@ -1,3 +1,11 @@
+2026-07-13 sqweek <sqweek@gmail.com>
+	* 1.6 release
+	* 9mount/9bind: security fix: address TOCTOU race between checking
+	mountpoint permissions and performing the mount
+	* 9mount: security fix: address TOCTOU race between checking unix
+	socket permissions and performing the mount
+	* Makefile: add support for DESTDIR and non-suid install mode
+
 2026-06-13 sqweek <sqweek@gmail.com>
 	* 1.5 release
 	* 9mount: security fix: make nosuid/nodev options actually effective
