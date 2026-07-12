@@ -4,6 +4,9 @@ mandir=$(prefix)/share/man
 
 CFLAGS=-Wall
 
+INSTALL=install
+INSTALL_PROGRAM=$(INSTALL)
+INSTALL_DATA=$(INSTALL) -m 0644
 
 all: 9mount 9umount 9bind
 
@@ -17,12 +20,17 @@ all: 9mount 9umount 9bind
 clean:
 	rm -f 9mount 9umount 9bind
 
-install: all
-	mkdir -p $(bindir)
-	cp -f 9mount $(bindir)
-	cp -f 9umount $(bindir)
-	cp -f 9bind $(bindir)
-	chown root:users $(bindir)/9mount $(bindir)/9umount $(bindir)/9bind
-	chmod 4755 $(bindir)/9mount $(bindir)/9umount $(bindir)/9bind
-	mkdir -p $(mandir)/man1
-	cp -f 9mount.1 $(mandir)/man1
+install-man:
+	mkdir -p "$(DESTDIR)$(mandir)/man1"
+	$(INSTALL_DATA) 9mount.1 "$(DESTDIR)$(mandir)/man1"
+
+install-suid: all install-man
+	mkdir -p "$(DESTDIR)$(bindir)"
+	$(INSTALL_PROGRAM) -t "$(DESTDIR)$(bindir)" -o root -m 4755 9mount 9umount 9bind
+
+#non-suid mode -- users will need to use eg. sudo 9mount
+install-nosuid: all install-man
+	mkdir -p "$(DESTDIR)$(bindir)"
+	$(INSTALL_PROGRAM) -t "$(DESTDIR)$(bindir)" -m 0755 9mount 9umount 9bind
+
+install: install-suid
